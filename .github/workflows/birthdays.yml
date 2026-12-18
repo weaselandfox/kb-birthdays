@@ -28,6 +28,7 @@ on:
 
 permissions:
   contents: read
+  actions: write # only for the monthly keepalive below
 
 concurrency: birthdays
 
@@ -46,15 +47,20 @@ jobs:
       - run: npm test
       - name: Run
         env:
+          # The repo and its logs are public: tokens and IDs are secrets (masked in logs);
+          # column names and the message text are plain variables.
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-          NOTION_PAGE_ID: ${{ vars.NOTION_PAGE_ID }}
-          NOTION_PAGE_URL: ${{ vars.NOTION_PAGE_URL }}
-          SLACK_REPORT_USER: ${{ vars.SLACK_REPORT_USER }}
-          SLACK_CHANNEL: ${{ vars.SLACK_CHANNEL }}
+          NOTION_PAGE_ID: ${{ secrets.NOTION_PAGE_ID }}
+          NOTION_PAGE_URL: ${{ secrets.NOTION_PAGE_URL }}
+          SLACK_REPORT_USER: ${{ secrets.SLACK_REPORT_USER }}
+          SLACK_CHANNEL: ${{ secrets.SLACK_CHANNEL }}
           BIRTHDAY_MESSAGE: ${{ vars.BIRTHDAY_MESSAGE }}
           NOTION_NAME_PROPERTY: ${{ vars.NOTION_NAME_PROPERTY }}
           NOTION_BIRTHDAY_PROPERTY: ${{ vars.NOTION_BIRTHDAY_PROPERTY }}
+          NOTION_EMAIL_PROPERTY: ${{ vars.NOTION_EMAIL_PROPERTY }}
+          TARGET_ENV: ${{ github.event_name == 'schedule' && 'kirk-blackbeard' || inputs.target }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           EVENT: ${{ github.event_name }}
           CRON: ${{ github.event.schedule }}
           INPUT_MODE: ${{ inputs.mode }}
@@ -68,3 +74,10 @@ jobs:
           else
             BIRTHDAY_DATE="$INPUT_DATE" node src/main.mjs "$INPUT_MODE" $([ "$INPUT_DRY_RUN" = true ] && echo --dry-run)
           fi
+      # GitHub pauses scheduled workflows in public repos after 60 days without activity.
+      # Re-enabling it each month keeps the birthday schedule alive.
+      - name: Keep the schedule alive
+        if: github.event_name == 'schedule' && github.event.schedule == '35 7 1 * *' && always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/birthdays.yml/enable"

@@ -1,18 +1,34 @@
-// Minimal Slack Web API client for the bot token.
+// Minimal Slack Web API client for the bot token. Errors become a Problem with a suggested fix.
+import { slackProblem } from './problems.mjs';
 
-export function slackClient(token) {
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export function slackClient(token, { wait = sleep } = {}) {
   return async function call(method, params = {}) {
-    const res = await fetch(`https://slack.com/api/${method}`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8',
-      },
-      body: new URLSearchParams(params),
-    });
-    const json = await res.json();
-    if (!json.ok) throw new Error(`Slack ${method} failed: ${json.error}`);
-    return json;
+    for (let attempt = 1; ; attempt++) {
+      let res;
+      let json;
+      try {
+        res = await fetch(`https://slack.com/api/${method}`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8',
+          },
+          body: new URLSearchParams(params),
+        });
+        json = await res.json().catch(() => ({ ok: false, error: `http_${res.status}` }));
+      } catch {
+        json = { ok: false, error: 'network_error' };
+      }
+      if (json.ok) return json;
+      const retryable = res?.status === 429 || res?.status >= 500 || ['ratelimited', 'network_error', 'internal_error', 'service_unavailable'].includes(json.error);
+      if (retryable && attempt < 3) {
+        await wait(1000 * (Number(res?.headers?.get?.('retry-after')) || 5 * attempt));
+        continue;
+      }
+      throw slackProblem(json.error, json.needed);
+    }
   };
 }
 

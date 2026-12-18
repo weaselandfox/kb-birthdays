@@ -5,9 +5,12 @@
 //   describe  print the structure of the Notion source (kinds, column names, counts), no member data
 //   test      DM the report user that the bot works (counts only); posts nothing in #general
 // BIRTHDAY_DATE=DD-MM makes `daily` act as if today were that date (manual test runs only).
-// Logs never contain names or dates: they may end up somewhere less private than Slack.
+// Logs never contain names or dates: the repo and its run logs are public.
+// When a run fails, the report user (the app's maintainer) gets a Slack DM saying what went wrong
+// and how to fix it, and the run fails so GitHub emails too.
 import { birthdayMessage, isBirthdayOn, isTheMorningRun, matchMembers, nowInZone, parseBirthday } from './birthdays.mjs';
 import { loadEntries } from './notion.mjs';
+import { Problem, setupProblem } from './problems.mjs';
 import { generalChannel, listPeople, post, slackClient } from './slack.mjs';
 
 const mode = process.argv[2] ?? 'daily';
@@ -16,7 +19,16 @@ const env = process.env;
 
 function need(...names) {
   const missing = names.filter((n) => !env[n]);
-  if (missing.length) throw new Error(`Missing environment: ${missing.join(', ')}`);
+  if (missing.length) throw setupProblem(missing);
+}
+
+// Scheduled runs before the tokens are stored (the app awaiting approval) skip quietly.
+function setUpYet() {
+  if (env.EVENT === 'schedule' && !env.NOTION_TOKEN && !env.SLACK_BOT_TOKEN) {
+    console.log('Not set up yet (no tokens in this environment); skipping.');
+    return false;
+  }
+  return true;
 }
 
 const list = (items) => items.join(', ');
@@ -36,6 +48,7 @@ async function daily() {
     console.log(`Schedule "${env.SCHEDULE}" is not the 08:00 run in Amsterdam today; skipping.`);
     return;
   }
+  if (!setUpYet()) return;
   need('NOTION_TOKEN', 'NOTION_PAGE_ID', 'SLACK_BOT_TOKEN');
   const { entries } = await loadEntries(env.NOTION_TOKEN, env.NOTION_PAGE_ID);
   const day = birthdayDay(now);
@@ -54,8 +67,9 @@ async function daily() {
 }
 
 async function check() {
+  if (!setUpYet()) return;
   need('NOTION_TOKEN', 'NOTION_PAGE_ID', 'SLACK_BOT_TOKEN', 'SLACK_REPORT_USER');
-  const { entries } = await loadEntries(env.NOTION_TOKEN, env.NOTION_PAGE_ID);
+  const { entries, report } = await loadEntries(env.NOTION_TOKEN, env.NOTION_PAGE_ID);
   const slack = slackClient(env.SLACK_BOT_TOKEN);
   const people = await listPeople(slack);
   const { unmatchedEntries, usersWithoutEntry } = matchMembers(entries, people);
@@ -66,12 +80,14 @@ async function check() {
   if (missing.length) lines.push(`*Slack members not on the Notion page (${missing.length}):* ${list(missing.map((u) => u.label))}`);
   if (unmatchedEntries.length) lines.push(`*On the Notion page, no matching Slack member (${unmatchedEntries.length}):* ${list(unmatchedEntries.map((e) => e.name))}`);
   if (noDate.length) lines.push(`*On the Notion page without a readable birthday (${noDate.length}):* ${list(noDate.map((e) => e.name))}`);
+  if (people.length && !people.some((u) => u.email)) report.warnings.push("Slack doesn't share members' email addresses with the bot (permission users:read.email missing), so members are matched by name only.");
+  for (const w of report.warnings) lines.push(`:warning: ${w}`);
   const page = env.NOTION_PAGE_URL ? `\nUpdate the page: ${env.NOTION_PAGE_URL}` : '';
   const text = lines.length
     ? `:birthday: *Birthday bot, monthly member check*\n${lines.join('\n')}\nA name that doesn't match may only be spelled differently in Slack.${page}`
     : `:birthday: Birthday bot, monthly member check: all ${people.filter((u) => !u.guest).length} Slack members have a birthday on record. :white_check_mark:`;
 
-  console.log(`Entries ${entries.length}, without birthday ${noDate.length}, unmatched ${unmatchedEntries.length}; Slack members without entry ${missing.length}.`);
+  console.log(`Entries ${entries.length}, without birthday ${noDate.length}, unmatched ${unmatchedEntries.length}; Slack members without entry ${missing.length}; warnings ${report.warnings.length}.`);
   if (dryRun) return console.log('Dry run: no DM sent.');
   await post(slack, env.SLACK_REPORT_USER, text);
   console.log('Report sent.');
@@ -100,12 +116,32 @@ async function test() {
   console.log('Test DM sent.');
 }
 
+// Tells the maintainer what failed and how to fix it, by Slack DM when Slack still works.
+async function reportFailure(err) {
+  const problem = err instanceof Problem
+    ? err
+    : new Problem(`Unexpected error: ${err.message}`, 'Check the run log; if the cause is unclear, rerun it once (it may be temporary).');
+  console.error(problem.message);
+  console.error(`How to fix: ${problem.fix}`);
+  const where = env.TARGET_ENV ? ` (${env.TARGET_ENV})` : '';
+  const missed = mode === 'daily' && !dryRun
+    ? "\nToday's birthdays may not have been posted: after fixing, run it again with mode `daily`, dry run off."
+    : '';
+  const text = `:warning: *Birthday bot${where}: the ${mode} run failed*\n${problem.message}\n*How to fix:* ${problem.fix}${missed}${env.RUN_URL ? `\nRun log: ${env.RUN_URL}` : ''}`;
+  if (problem.canDm && env.SLACK_BOT_TOKEN && env.SLACK_REPORT_USER && !dryRun) {
+    try {
+      await post(slackClient(env.SLACK_BOT_TOKEN), env.SLACK_REPORT_USER, text);
+      console.error('Sent this to the report user by Slack DM.');
+    } catch (dmErr) {
+      console.error(`Could not DM the report user: ${dmErr.message}`);
+    }
+  }
+  process.exit(1); // GitHub emails about failed runs as well
+}
+
 const modes = { daily, check, describe, test };
 if (!modes[mode]) {
   console.error(`Unknown mode "${mode}". Use one of: ${Object.keys(modes).join(', ')}`);
   process.exit(2);
 }
-modes[mode]().catch((err) => {
-  console.error(err.message);
-  process.exit(1);
-});
+modes[mode]().catch(reportFailure);

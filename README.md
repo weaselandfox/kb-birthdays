@@ -11,13 +11,29 @@ Actions.
 | Every day, about 08:05 Amsterdam time | If anyone has a birthday, the bot posts `Yo, @Name schijnt vandaag jarig te zijn. Doe eens lief en feliciteer een beetje!` (plural: "Yo, @A en @B schijnen …") in #general. A person is @mentioned when they match exactly one Slack member: by email first (needs the Notion page's email column and the Slack permission `users:read.email`), then by name. Otherwise the name is written out. No year or age. 29 February birthdays are posted on 28 February in other years. |
 | 1st of each month, about 08:35 | The bot DMs the maintainer: Slack members (no guests) not on the Notion page, page entries with no matching Slack member, and entries without a readable birthday. Or "all good". |
 
+## When something goes wrong
+
+Every failure gets a plain explanation and the exact fix, sent to the maintainer
+(`SLACK_REPORT_USER`) by Slack DM, and the run fails so GitHub emails too. Covered:
+
+- a renamed or removed name/birthday column (the message lists the columns there are now and the
+  command to point the bot to the new name), or a birthday column that no longer holds dates;
+- the Notion connection losing access to the page, or its token being refreshed;
+- Slack rejecting the token (app removed or reinstalled: then only GitHub's email reaches you),
+  a missing permission, or a channel that is gone;
+- Notion or Slack being down (retried 3 times first).
+
+Weaker but working setups (an email column gone, Slack not sharing emails) show up as warnings in
+the monthly check. Scheduled runs skip quietly until the tokens of an environment are stored.
+
 ## Privacy
 
 The Notion page holds members' personal data. So:
 
 - Only this script reads it, through a Notion connection that can read that one page.
-- Logs (GitHub Actions) show counts only, never names or dates. Names only go to Slack.
-- Tokens live in GitHub secrets.
+- The repo is public, and so are its run logs: they show counts, column names and error codes,
+  never names, dates or emails. Names only go to Slack.
+- Tokens and IDs live in GitHub environment secrets, which only runs on `main` can use.
 - Tests use made-up data.
 
 ## How the page is read
@@ -58,9 +74,11 @@ are read day first.
    gh secret set NOTION_TOKEN -R weaselandfox/kb-birthdays --env kirk-blackbeard
    ```
 
-   Variables: `NOTION_PAGE_ID`, `NOTION_PAGE_URL`, `SLACK_REPORT_USER` (Slack member ID of whoever
-   gets the monthly check: profile → ⋮ → *Copy member ID*), and `SLACK_CHANNEL` for the test
-   channel. All are set.
+   Also stored as secrets, so they stay out of the public run logs: `NOTION_PAGE_ID`,
+   `NOTION_PAGE_URL`, `SLACK_REPORT_USER` (Slack member ID of the maintainer, who gets the
+   monthly check and failure alerts: profile → ⋮ → *Copy member ID*) and, for the test channel,
+   `SLACK_CHANNEL`. Plain variables: the column names `NOTION_NAME_PROPERTY` (`name`),
+   `NOTION_BIRTHDAY_PROPERTY` (`Birthday`), `NOTION_EMAIL_PROPERTY` (`Email`). All are set.
 
 4. **Test, end to end, any time.** Actions → *Birthdays* → *Run workflow*, target
    `weasel-and-fox`, dry run off:

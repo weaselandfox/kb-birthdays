@@ -1,30 +1,46 @@
 // Reads the members' birthdays from Notion. The page may be a database, or a page holding a
 // database, a table or plain lines ("Name - 12 March 1985"). Nothing here logs member data.
 import { parseBirthday, parseLine } from './birthdays.mjs';
+import { checkColumns, checkEntries, notionProblem } from './problems.mjs';
 
 const API = 'https://api.notion.com/v1';
 const VERSION = '2025-09-03';
 const BIRTHDAY_NAME = /geboort|verjaar|jarig|birth|bday/i;
 const NAME_NAME = /^(naam|name|lid|member)$/i;
 
-export function notionClient(token) {
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Retries rate limits and server errors (3 tries); other errors carry status and code.
+export function notionClient(token, { wait = sleep } = {}) {
   return async function call(method, path, body) {
-    const res = await fetch(`${API}${path}`, {
-      method,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Notion-Version': VERSION,
-        'Content-Type': 'application/json',
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
+    for (let attempt = 1; ; attempt++) {
+      let res;
+      let json = {};
+      try {
+        res = await fetch(`${API}${path}`, {
+          method,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Notion-Version': VERSION,
+            'Content-Type': 'application/json',
+          },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        json = await res.json().catch(() => ({}));
+      } catch {
+        res = { ok: false, status: 0 }; // network error
+      }
+      if (res.ok) return json;
+      const retryable = res.status === 0 || res.status === 429 || res.status >= 500;
+      if (retryable && attempt < 3) {
+        await wait(1000 * (Number(res.headers?.get?.('retry-after')) || 5 * attempt));
+        continue;
+      }
       const err = new Error(`Notion ${method} ${path.split('?')[0]} failed: ${res.status} ${json.code ?? ''}`);
       err.status = res.status;
+      err.code = json.code ?? '';
       throw err;
     }
-    return json;
   };
 }
 
@@ -121,6 +137,8 @@ async function readDatabase(call, databaseId, report) {
   for (const ds of db.data_sources ?? []) {
     const source = await call('GET', `/data_sources/${ds.id}`);
     const columns = pickColumns(source.properties);
+    report.warnings.push(...checkColumns(source.properties, columns));
+    report.birthdayProp = columns.birthdayProp;
     report.sources.push({
       kind: 'database',
       properties: Object.entries(source.properties).map(([name, p]) => `${name} (${p.type})`),
@@ -164,18 +182,24 @@ async function readBlocks(call, blockId, report, depth = 0) {
 
 // Returns { entries: [{ name, birthday: {month, day} | null }], report } where report holds
 // only structure (source kind, column names and types, counts), never member data.
-export async function loadEntries(token, id) {
-  const call = notionClient(token);
-  const report = { root: null, sources: [], blockTypes: {}, unreadableLines: 0 };
+// Throws a Problem (problems.mjs) with a suggested fix when Notion fails or the data looks wrong.
+export async function loadEntries(token, id, options) {
+  const call = notionClient(token, options);
+  const report = { root: null, sources: [], blockTypes: {}, unreadableLines: 0, warnings: [] };
   try {
-    const entries = await readDatabase(call, id, report);
-    report.root = 'database';
+    let entries;
+    try {
+      entries = await readDatabase(call, id, report);
+      report.root = 'database';
+    } catch (err) {
+      if (err.status !== 404 && err.status !== 400) throw err;
+      await call('GET', `/pages/${id}`);
+      report.root = 'page';
+      entries = await readBlocks(call, id, report);
+    }
+    checkEntries(entries, report.birthdayProp);
     return { entries, report };
   } catch (err) {
-    if (err.status !== 404 && err.status !== 400) throw err;
+    throw err.status !== undefined ? notionProblem(err.status, err.code) : err;
   }
-  await call('GET', `/pages/${id}`);
-  report.root = 'page';
-  const entries = await readBlocks(call, id, report);
-  return { entries, report };
 }

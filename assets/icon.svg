@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#3b2a4d"/>
+  <!-- candle -->
+  <rect x="482" y="250" width="60" height="170" rx="14" fill="#f6efe4"/>
+  <rect x="482" y="290" width="60" height="22" fill="#e86a6a"/>
+  <rect x="482" y="350" width="60" height="22" fill="#e86a6a"/>
+  <!-- flame -->
+  <path d="M512 130 C560 190 556 236 512 248 C468 236 464 190 512 130 Z" fill="#ffc94a"/>
+  <path d="M512 178 C534 206 532 228 512 236 C492 228 490 206 512 178 Z" fill="#ff8f3a"/>
+  <!-- top tier -->
+  <rect x="312" y="420" width="400" height="170" rx="36" fill="#f6efe4"/>
+  <path d="M312 470 q50 60 100 0 q50 60 100 0 q50 60 100 0 q50 60 100 0 V456 a36 36 0 0 0 -36 -36 H348 a36 36 0 0 0 -36 36 Z" fill="#e86a6a"/>
+  <!-- bottom tier -->
+  <rect x="232" y="590" width="560" height="200" rx="40" fill="#f6efe4"/>
+  <path d="M232 645 q56 64 112 0 q56 64 112 0 q56 64 112 0 q56 64 112 0 q56 64 112 0 V630 a40 40 0 0 0 -40 -40 H272 a40 40 0 0 0 -40 40 Z" fill="#e86a6a"/>
+  <!-- plate -->
+  <rect x="172" y="790" width="680" height="44" rx="22" fill="#ffc94a"/>
+</svg>

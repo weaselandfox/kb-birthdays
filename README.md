@@ -36,7 +36,8 @@ are read day first.
 ## Setup
 
 1. **Slack app.** At https://api.slack.com/apps → *Create New App* → *From a manifest*, pick the
-   Kirk & Blackbeard workspace and paste `slack-app-manifest.yml`. Install it to the workspace
+   Kirk & Blackbeard workspace and paste `slack-app-manifest.yml`. Set the app icon to
+   `assets/icon.png` (Basic Information → Display Information). Install it to the workspace
    (or request installation when the workspace requires app approval). Copy the *Bot User OAuth
    Token* (`xoxb-…`).
 2. **Notion connection.** A Kirk & Blackbeard workspace owner creates an internal connection

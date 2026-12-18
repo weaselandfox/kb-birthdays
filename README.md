@@ -8,7 +8,7 @@ Actions.
 
 | When | What |
 | ---- | ---- |
-| Every day, about 08:05 Amsterdam time | If anyone has a birthday, the bot posts `:birthday: Happy birthday @Name! :tada:` in #general. A name is @mentioned when it matches exactly one Slack member, otherwise it is written out. No year or age. 29 February birthdays are posted on 28 February in other years. |
+| Every day, about 08:05 Amsterdam time | If anyone has a birthday, the bot posts `Yo, @Name schijnt vandaag jarig te zijn. Doe eens lief en feliciteer een beetje!` (plural: "Yo, @A en @B schijnen …") in #general. A name is @mentioned when it matches exactly one Slack member, otherwise it is written out. No year or age. 29 February birthdays are posted on 28 February in other years. |
 | 1st of each month, about 08:35 | The bot DMs the maintainer: Slack members (no guests) not on the Notion page, page entries with no matching Slack member, and entries without a readable birthday. Or "all good". |
 
 ## Privacy
@@ -75,7 +75,7 @@ are read day first.
    ```
 
 Optional variables: `SLACK_CHANNEL` (a channel ID instead of #general), `BIRTHDAY_MESSAGE`
-(template with `{names}`, e.g. `:birthday: Gefeliciteerd {names}! :tada:`).
+(template with `{names}` and `{schijnt}`, which becomes schijnt or schijnen).
 
 ## Develop
 

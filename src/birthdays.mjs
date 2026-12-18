@@ -129,15 +129,18 @@ export function matchMembers(entries, users) {
   return { byEntry, unmatchedEntries, usersWithoutEntry };
 }
 
-export function joinNames(names) {
+export function joinNames(names, and = 'en') {
   if (names.length <= 1) return names.join('');
-  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  return `${names.slice(0, -1).join(', ')} ${and} ${names.at(-1)}`;
 }
 
-export const DEFAULT_TEMPLATE = ':birthday: Happy birthday {names}! :tada:';
+// {names} is replaced by the names ("A, B en C"); {schijnt} by "schijnt" or "schijnen".
+export const DEFAULT_TEMPLATE = 'Yo, {names} {schijnt} vandaag jarig te zijn. Doe eens lief en feliciteer een beetje!';
 
 export function birthdayMessage(names, template = DEFAULT_TEMPLATE) {
-  return template.replace('{names}', joinNames(names));
+  return template
+    .replace('{names}', joinNames(names))
+    .replace('{schijnt}', names.length > 1 ? 'schijnen' : 'schijnt');
 }
 
 // Scheduled runs fire twice (06:05 and 07:05 UTC); only the one that is 08:xx in Amsterdam posts.

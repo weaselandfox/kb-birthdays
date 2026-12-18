@@ -90,10 +90,10 @@ test('a single first name does not match a full name loosely', () => {
   assert.equal(byEntry.size, 0);
 });
 
-test('message joins names', () => {
-  assert.equal(birthdayMessage(['<@U1>']), ':birthday: Happy birthday <@U1>! :tada:');
-  assert.equal(birthdayMessage(['<@U1>', 'Anna', '<@U2>']), ':birthday: Happy birthday <@U1>, Anna and <@U2>! :tada:');
-  assert.equal(birthdayMessage(['A', 'B'], 'Gefeliciteerd {names}!'), 'Gefeliciteerd A and B!');
+test('message joins names in Dutch, singular and plural', () => {
+  assert.equal(birthdayMessage(['<@U1>']), 'Yo, <@U1> schijnt vandaag jarig te zijn. Doe eens lief en feliciteer een beetje!');
+  assert.equal(birthdayMessage(['<@U1>', 'Anna']), 'Yo, <@U1> en Anna schijnen vandaag jarig te zijn. Doe eens lief en feliciteer een beetje!');
+  assert.equal(birthdayMessage(['A', 'B', 'C'], '{names} {schijnt} jarig'), 'A, B en C schijnen jarig');
 });
 
 test('picks the name and birthday columns of a database', () => {
@@ -115,7 +115,7 @@ test('reads database rows', () => {
     { properties: { Naam: { type: 'title', title: rt('Anna Smit') }, Geb: { type: 'date', date: null } } },
     { properties: { Naam: { type: 'title', title: [] }, Geb: { type: 'date', date: { start: '1990-01-01' } } } },
   ];
-  assert.deepEqual(rowsToEntries(rows, { nameProp: 'Naam', birthdayProp: 'Geb' }), [
+  assert.deepEqual(rowsToEntries(rows, { nameProp: 'naam', birthdayProp: 'GEB' }), [
     { name: 'Jan de Vries', birthday: { month: 3, day: 12 } },
     { name: 'Anna Smit', birthday: null },
   ]);

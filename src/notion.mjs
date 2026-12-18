@@ -58,11 +58,19 @@ export function pickColumns(properties, env = process.env) {
   return { nameProp, birthdayProp };
 }
 
+// Property names are matched ignoring case, so "name" finds "Name" too.
+function property(row, name) {
+  if (!name || !row.properties) return undefined;
+  if (name in row.properties) return row.properties[name];
+  const key = Object.keys(row.properties).find((k) => k.toLowerCase() === name.toLowerCase());
+  return key ? row.properties[key] : undefined;
+}
+
 export function rowsToEntries(rows, { nameProp, birthdayProp }) {
   return rows
     .map((row) => {
-      const name = propertyText(row.properties?.[nameProp]);
-      const birthday = birthdayProp ? parseBirthday(propertyText(row.properties?.[birthdayProp])) : null;
+      const name = propertyText(property(row, nameProp));
+      const birthday = birthdayProp ? parseBirthday(propertyText(property(row, birthdayProp))) : null;
       return { name, birthday };
     })
     .filter((e) => e.name);

@@ -1,0 +1,10 @@
+{
+  "name": "kb-birthdays",
+  "private": true,
+  "description": "Posts Kirk & Blackbeard members' birthdays in Slack #general, read live from Notion",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

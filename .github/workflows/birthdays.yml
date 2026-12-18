@@ -1,0 +1,57 @@
+name: Birthdays
+
+on:
+  schedule:
+    - cron: '5 6 * * *'   # 08:05 in Amsterdam in summer (the script skips it in winter)
+    - cron: '5 7 * * *'   # 08:05 in Amsterdam in winter (the script skips it in summer)
+    - cron: '35 7 1 * *'  # monthly member check, 1st of the month
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'test = DM only you; describe = Notion structure, no member data; check = monthly check; daily = birthday post'
+        type: choice
+        options: [test, describe, check, daily]
+        default: test
+      dry_run:
+        description: 'Dry run: read everything, send nothing'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency: birthdays
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Run
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          NOTION_PAGE_ID: ${{ vars.NOTION_PAGE_ID }}
+          NOTION_PAGE_URL: ${{ vars.NOTION_PAGE_URL }}
+          SLACK_REPORT_USER: ${{ vars.SLACK_REPORT_USER }}
+          SLACK_CHANNEL: ${{ vars.SLACK_CHANNEL }}
+          BIRTHDAY_MESSAGE: ${{ vars.BIRTHDAY_MESSAGE }}
+          NOTION_NAME_PROPERTY: ${{ vars.NOTION_NAME_PROPERTY }}
+          NOTION_BIRTHDAY_PROPERTY: ${{ vars.NOTION_BIRTHDAY_PROPERTY }}
+          EVENT: ${{ github.event_name }}
+          CRON: ${{ github.event.schedule }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$EVENT" = schedule ] && [ "$CRON" = '35 7 1 * *' ]; then
+            node src/main.mjs check
+          elif [ "$EVENT" = schedule ]; then
+            SCHEDULE="$CRON" node src/main.mjs daily
+          else
+            node src/main.mjs "$INPUT_MODE" $([ "$INPUT_DRY_RUN" = true ] && echo --dry-run)
+          fi

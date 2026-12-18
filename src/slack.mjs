@@ -36,6 +36,7 @@ export async function listPeople(call) {
     .map((m) => ({
       id: m.id,
       guest: Boolean(m.is_restricted || m.is_ultra_restricted),
+      email: m.profile?.email, // only with the users:read.email permission
       label: m.profile?.real_name || m.real_name || m.profile?.display_name || m.name,
       names: [m.profile?.real_name, m.real_name, m.profile?.display_name, m.profile?.real_name_normalized]
         .filter(Boolean),

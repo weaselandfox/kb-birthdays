@@ -38,6 +38,7 @@ function propertyText(prop) {
     case 'date': return prop.date?.start ?? '';
     case 'formula': return prop.formula?.string ?? prop.formula?.date?.start ?? '';
     case 'select': return prop.select?.name ?? '';
+    case 'email': return prop.email ?? '';
     default: return '';
   }
 }
@@ -47,7 +48,9 @@ function propertyText(prop) {
 export function pickColumns(properties, env = process.env) {
   const props = Object.entries(properties).map(([name, p]) => ({ name, type: p.type }));
   const nameProp = env.NOTION_NAME_PROPERTY || props.find((p) => p.type === 'title')?.name;
-  if (env.NOTION_BIRTHDAY_PROPERTY) return { nameProp, birthdayProp: env.NOTION_BIRTHDAY_PROPERTY };
+  const emails = props.filter((p) => p.type === 'email');
+  const emailProp = env.NOTION_EMAIL_PROPERTY || (emails.length === 1 ? emails[0].name : null);
+  if (env.NOTION_BIRTHDAY_PROPERTY) return { nameProp, birthdayProp: env.NOTION_BIRTHDAY_PROPERTY, emailProp };
   const dates = props.filter((p) => p.type === 'date');
   const textish = props.filter((p) => ['rich_text', 'formula'].includes(p.type));
   const birthdayProp =
@@ -55,7 +58,7 @@ export function pickColumns(properties, env = process.env) {
     (dates.length === 1 ? dates[0].name : undefined) ??
     textish.find((p) => BIRTHDAY_NAME.test(p.name))?.name ??
     null;
-  return { nameProp, birthdayProp };
+  return { nameProp, birthdayProp, emailProp };
 }
 
 // Property names are matched ignoring case, so "name" finds "Name" too.
@@ -66,12 +69,13 @@ function property(row, name) {
   return key ? row.properties[key] : undefined;
 }
 
-export function rowsToEntries(rows, { nameProp, birthdayProp }) {
+export function rowsToEntries(rows, { nameProp, birthdayProp, emailProp }) {
   return rows
     .map((row) => {
       const name = propertyText(property(row, nameProp));
       const birthday = birthdayProp ? parseBirthday(propertyText(property(row, birthdayProp))) : null;
-      return { name, birthday };
+      const email = emailProp ? propertyText(property(row, emailProp)) : '';
+      return email ? { name, birthday, email } : { name, birthday };
     })
     .filter((e) => e.name);
 }

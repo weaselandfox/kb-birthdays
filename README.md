@@ -8,7 +8,7 @@ Actions.
 
 | When | What |
 | ---- | ---- |
-| Every day, about 08:05 Amsterdam time | If anyone has a birthday, the bot posts `Yo, @Name schijnt vandaag jarig te zijn. Doe eens lief en feliciteer een beetje!` (plural: "Yo, @A en @B schijnen …") in #general. A name is @mentioned when it matches exactly one Slack member, otherwise it is written out. No year or age. 29 February birthdays are posted on 28 February in other years. |
+| Every day, about 08:05 Amsterdam time | If anyone has a birthday, the bot posts `Yo, @Name schijnt vandaag jarig te zijn. Doe eens lief en feliciteer een beetje!` (plural: "Yo, @A en @B schijnen …") in #general. A person is @mentioned when they match exactly one Slack member: by email first (needs the Notion page's email column and the Slack permission `users:read.email`), then by name. Otherwise the name is written out. No year or age. 29 February birthdays are posted on 28 February in other years. |
 | 1st of each month, about 08:35 | The bot DMs the maintainer: Slack members (no guests) not on the Notion page, page entries with no matching Slack member, and entries without a readable birthday. Or "all good". |
 
 ## Privacy

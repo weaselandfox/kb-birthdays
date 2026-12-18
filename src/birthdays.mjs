@@ -112,13 +112,17 @@ function nameMatches(entryName, slackName) {
   return false;
 }
 
-// entries: [{ name }], users: [{ id, names: [real name, display name, ...] }].
-// An entry matches a user when exactly one user fits; an exact full-name match wins over a
-// looser one. Returns { byEntry: Map(entry index -> user id), unmatchedEntries, usersWithoutEntry }.
+// entries: [{ name, email? }], users: [{ id, email?, names: [real name, display name, ...] }].
+// Email first (Slack shares emails only with the users:read.email permission), then names: an
+// entry matches a user when exactly one user fits; an exact full-name match wins over a looser
+// one. Returns { byEntry: Map(entry index -> user id), unmatchedEntries, usersWithoutEntry }.
 export function matchMembers(entries, users) {
   const byEntry = new Map();
   const unmatchedEntries = [];
+  const email = (e) => (e ?? '').trim().toLowerCase();
   entries.forEach((entry, i) => {
+    const byEmail = email(entry.email) ? users.filter((u) => email(u.email) === email(entry.email)) : [];
+    if (byEmail.length === 1) return byEntry.set(i, byEmail[0].id);
     const exact = users.filter((u) => u.names.some((n) => normalizeName(n) === normalizeName(entry.name) && normalizeName(n)));
     const loose = exact.length ? exact : users.filter((u) => u.names.some((n) => nameMatches(entry.name, n)));
     if (loose.length === 1) byEntry.set(i, loose[0].id);

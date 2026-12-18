@@ -85,6 +85,21 @@ test('matches entries to Slack members, only when unambiguous', () => {
   assert.deepEqual(usersWithoutEntry.map((u) => u.id), ['U4']);
 });
 
+test('email matches first, names are the fallback', () => {
+  const users = [
+    { id: 'U1', email: 'Jan@Example.com', names: ['jdv'] },
+    { id: 'U2', names: ['Anna Smit'] },
+  ];
+  const entries = [
+    { name: 'Jan de Vries', email: 'jan@example.com' }, // name differs, email matches
+    { name: 'Anna Smit', email: 'other@example.com' },  // email unknown in Slack, name matches
+    { name: 'Kees', email: '' },
+  ];
+  const { byEntry, unmatchedEntries } = matchMembers(entries, users);
+  assert.deepEqual([...byEntry.entries()], [[0, 'U1'], [1, 'U2']]);
+  assert.deepEqual(unmatchedEntries.map((e) => e.name), ['Kees']);
+});
+
 test('a single first name does not match a full name loosely', () => {
   const { byEntry } = matchMembers([{ name: 'Jan' }], [{ id: 'U1', names: ['Jan de Vries'] }]);
   assert.equal(byEntry.size, 0);
@@ -100,10 +115,10 @@ test('picks the name and birthday columns of a database', () => {
   const props = {
     Naam: { type: 'title' }, Email: { type: 'email' }, Lid_sinds: { type: 'date' }, Geboortedatum: { type: 'date' },
   };
-  assert.deepEqual(pickColumns(props, {}), { nameProp: 'Naam', birthdayProp: 'Geboortedatum' });
-  assert.deepEqual(pickColumns({ Name: { type: 'title' }, Datum: { type: 'date' } }, {}), { nameProp: 'Name', birthdayProp: 'Datum' });
-  assert.deepEqual(pickColumns({ Name: { type: 'title' }, Verjaardag: { type: 'rich_text' } }, {}), { nameProp: 'Name', birthdayProp: 'Verjaardag' });
-  assert.deepEqual(pickColumns({ Name: { type: 'title' }, A: { type: 'date' }, B: { type: 'date' } }, {}), { nameProp: 'Name', birthdayProp: null });
+  assert.deepEqual(pickColumns(props, {}), { nameProp: 'Naam', birthdayProp: 'Geboortedatum', emailProp: 'Email' });
+  assert.deepEqual(pickColumns({ Name: { type: 'title' }, Datum: { type: 'date' } }, {}), { nameProp: 'Name', birthdayProp: 'Datum', emailProp: null });
+  assert.deepEqual(pickColumns({ Name: { type: 'title' }, Verjaardag: { type: 'rich_text' } }, {}), { nameProp: 'Name', birthdayProp: 'Verjaardag', emailProp: null });
+  assert.deepEqual(pickColumns({ Name: { type: 'title' }, A: { type: 'date' }, B: { type: 'date' } }, {}), { nameProp: 'Name', birthdayProp: null, emailProp: null });
   assert.equal(pickColumns(props, { NOTION_BIRTHDAY_PROPERTY: 'Lid_sinds' }).birthdayProp, 'Lid_sinds');
 });
 
@@ -111,12 +126,12 @@ const rt = (s) => [{ plain_text: s }];
 
 test('reads database rows', () => {
   const rows = [
-    { properties: { Naam: { type: 'title', title: rt('Jan de Vries') }, Geb: { type: 'date', date: { start: '1985-03-12' } } } },
+    { properties: { Naam: { type: 'title', title: rt('Jan de Vries') }, Geb: { type: 'date', date: { start: '1985-03-12' } }, Mail: { type: 'email', email: 'jan@example.com' } } },
     { properties: { Naam: { type: 'title', title: rt('Anna Smit') }, Geb: { type: 'date', date: null } } },
     { properties: { Naam: { type: 'title', title: [] }, Geb: { type: 'date', date: { start: '1990-01-01' } } } },
   ];
-  assert.deepEqual(rowsToEntries(rows, { nameProp: 'naam', birthdayProp: 'GEB' }), [
-    { name: 'Jan de Vries', birthday: { month: 3, day: 12 } },
+  assert.deepEqual(rowsToEntries(rows, { nameProp: 'naam', birthdayProp: 'GEB', emailProp: 'mail' }), [
+    { name: 'Jan de Vries', birthday: { month: 3, day: 12 }, email: 'jan@example.com' },
     { name: 'Anna Smit', birthday: null },
   ]);
 });

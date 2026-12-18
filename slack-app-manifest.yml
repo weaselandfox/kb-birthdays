@@ -17,6 +17,7 @@ oauth_config:
       - chat:write.public   # post in #general without being invited
       - users:read          # match names to members, list members for the monthly check
       - channels:read       # find #general
+      # - users:read.email  # optional: match members by email (Notion email column) before names
 settings:
   org_deploy_enabled: false
   socket_mode_enabled: false

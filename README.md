@@ -42,19 +42,37 @@ are read day first.
 2. **Notion connection.** A Kirk & Blackbeard workspace owner creates an internal connection
    (Developer portal → *Internal connections* → *Create*), read content only, and adds it to the
    *Leden* page (••• → *Connections*). Copy its token.
-3. **GitHub.** Secrets and variables:
+3. **GitHub.** The repo has two environments, each with its own tokens and variables, so a test
+   run can never reach the real workspace:
+
+   | Environment | Used by | Slack | Notion |
+   | ----------- | ------- | ----- | ------ |
+   | `kirk-blackbeard` | the schedule; manual runs that pick it | K&B, #general | the *Leden* page |
+   | `weasel-and-fox` | manual runs (the default) | Weasel & Fox, `#birthday-bot-test` | *Leden (test, birthday bot)*, made-up members |
+
+   Tokens per environment (each command asks for the value):
 
    ```bash
-   gh secret set SLACK_BOT_TOKEN -R weaselandfox/kb-birthdays
-   gh secret set NOTION_TOKEN -R weaselandfox/kb-birthdays
-   gh variable set SLACK_REPORT_USER -R weaselandfox/kb-birthdays --body U0XXXXXXX
+   gh secret set SLACK_BOT_TOKEN -R weaselandfox/kb-birthdays --env kirk-blackbeard
+   gh secret set NOTION_TOKEN -R weaselandfox/kb-birthdays --env kirk-blackbeard
    ```
 
-   `SLACK_REPORT_USER` is the Slack member ID of whoever gets the monthly check (Slack profile →
-   ⋮ → *Copy member ID*). `NOTION_PAGE_ID` and `NOTION_PAGE_URL` are already set.
+   Variables: `NOTION_PAGE_ID`, `NOTION_PAGE_URL`, `SLACK_REPORT_USER` (Slack member ID of whoever
+   gets the monthly check: profile → ⋮ → *Copy member ID*), and `SLACK_CHANNEL` for the test
+   channel. All are set.
 
-4. **Test.** Actions → *Birthdays* → *Run workflow*: `describe` (structure only), then `test` with
-   dry run off (a DM to you only), then `check`.
+4. **Test, end to end, any time.** Actions → *Birthdays* → *Run workflow*, target
+   `weasel-and-fox`, dry run off:
+   - `daily`: posts today's birthdays in the test channel right away (no 08:00 wait). Fill in
+     *date* (`DD-MM`) to act as if it were another day.
+   - `check`: the monthly DM, now.
+   - `test`: a DM with counts; `describe`: the page structure.
+
+   Or from a terminal:
+
+   ```bash
+   gh workflow run birthdays.yml -R weaselandfox/kb-birthdays -f target=weasel-and-fox -f mode=daily -f dry_run=false -f date=25-12
+   ```
 
 Optional variables: `SLACK_CHANNEL` (a channel ID instead of #general), `BIRTHDAY_MESSAGE`
 (template with `{names}`, e.g. `:birthday: Gefeliciteerd {names}! :tada:`).

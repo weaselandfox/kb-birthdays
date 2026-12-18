@@ -7,6 +7,11 @@ on:
     - cron: '35 7 1 * *'  # monthly member check, 1st of the month
   workflow_dispatch:
     inputs:
+      target:
+        description: 'weasel-and-fox = test workspace; kirk-blackbeard = the real one'
+        type: choice
+        options: [weasel-and-fox, kirk-blackbeard]
+        default: weasel-and-fox
       mode:
         description: 'test = DM only you; describe = Notion structure, no member data; check = monthly check; daily = birthday post'
         type: choice
@@ -16,6 +21,10 @@ on:
         description: 'Dry run: read everything, send nothing'
         type: boolean
         default: true
+      date:
+        description: 'daily only: act as if today were this date (DD-MM); empty = today'
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -26,6 +35,9 @@ jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Scheduled runs always use the real workspace; manual runs pick one (test by default).
+    # Each environment holds its own tokens and variables, so a test run can't reach K&B.
+    environment: ${{ github.event_name == 'schedule' && 'kirk-blackbeard' || inputs.target }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -47,11 +59,12 @@ jobs:
           CRON: ${{ github.event.schedule }}
           INPUT_MODE: ${{ inputs.mode }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_DATE: ${{ inputs.date }}
         run: |
           if [ "$EVENT" = schedule ] && [ "$CRON" = '35 7 1 * *' ]; then
             node src/main.mjs check
           elif [ "$EVENT" = schedule ]; then
             SCHEDULE="$CRON" node src/main.mjs daily
           else
-            node src/main.mjs "$INPUT_MODE" $([ "$INPUT_DRY_RUN" = true ] && echo --dry-run)
+            BIRTHDAY_DATE="$INPUT_DATE" node src/main.mjs "$INPUT_MODE" $([ "$INPUT_DRY_RUN" = true ] && echo --dry-run)
           fi

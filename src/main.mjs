@@ -4,8 +4,9 @@
 //   check     DM the report user: Slack members without a birthday, entries without a Slack member
 //   describe  print the structure of the Notion source (kinds, column names, counts), no member data
 //   test      DM the report user that the bot works (counts only); posts nothing in #general
+// BIRTHDAY_DATE=DD-MM makes `daily` act as if today were that date (manual test runs only).
 // Logs never contain names or dates: they may end up somewhere less private than Slack.
-import { birthdayMessage, isBirthdayOn, isTheMorningRun, matchMembers, nowInZone } from './birthdays.mjs';
+import { birthdayMessage, isBirthdayOn, isTheMorningRun, matchMembers, nowInZone, parseBirthday } from './birthdays.mjs';
 import { loadEntries } from './notion.mjs';
 import { generalChannel, listPeople, post, slackClient } from './slack.mjs';
 
@@ -20,6 +21,15 @@ function need(...names) {
 
 const list = (items) => items.join(', ');
 
+// The day to look for birthdays: today in Amsterdam, or BIRTHDAY_DATE for a test run.
+function birthdayDay(now) {
+  if (!env.BIRTHDAY_DATE) return now;
+  const date = parseBirthday(env.BIRTHDAY_DATE);
+  if (!date) throw new Error('BIRTHDAY_DATE is not a date (use DD-MM)');
+  console.log(`Acting as if today were ${date.day}-${date.month}.`);
+  return { ...now, ...date };
+}
+
 async function daily() {
   const now = nowInZone();
   if (env.SCHEDULE && !isTheMorningRun(env.SCHEDULE, now)) {
@@ -28,7 +38,8 @@ async function daily() {
   }
   need('NOTION_TOKEN', 'NOTION_PAGE_ID', 'SLACK_BOT_TOKEN');
   const { entries } = await loadEntries(env.NOTION_TOKEN, env.NOTION_PAGE_ID);
-  const today = entries.filter((e) => isBirthdayOn(e.birthday, now));
+  const day = birthdayDay(now);
+  const today = entries.filter((e) => isBirthdayOn(e.birthday, day));
   console.log(`Read ${entries.length} entries, ${entries.filter((e) => e.birthday).length} with a birthday; ${today.length} today.`);
   if (!today.length) return;
 

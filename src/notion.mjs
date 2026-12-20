@@ -1,7 +1,7 @@
 // Reads the members' birthdays from Notion. The page may be a database, or a page holding a
 // database, a table or plain lines ("Name - 12 March 1985"). Nothing here logs member data.
 import { parseBirthday, parseLine } from './birthdays.mjs';
-import { checkColumns, checkEntries, notionProblem } from './problems.mjs';
+import { Problem, checkColumns, checkEntries, notionProblem } from './problems.mjs';
 
 const API = 'https://api.notion.com/v1';
 const VERSION = '2025-09-03';
@@ -137,7 +137,16 @@ async function readDatabase(call, databaseId, report) {
   for (const ds of db.data_sources ?? []) {
     const source = await call('GET', `/data_sources/${ds.id}`);
     const columns = pickColumns(source.properties);
-    report.warnings.push(...checkColumns(source.properties, columns));
+    // A page can hold other databases too: skip those without the members' columns.
+    let warnings;
+    try {
+      warnings = checkColumns(source.properties, columns);
+    } catch (problem) {
+      if (!(problem instanceof Problem)) throw problem;
+      report.skipped.push(problem);
+      continue;
+    }
+    report.warnings.push(...warnings);
     report.birthdayProp = columns.birthdayProp;
     report.sources.push({
       kind: 'database',
@@ -185,7 +194,7 @@ async function readBlocks(call, blockId, report, depth = 0) {
 // Throws a Problem (problems.mjs) with a suggested fix when Notion fails or the data looks wrong.
 export async function loadEntries(token, id, options) {
   const call = notionClient(token, options);
-  const report = { root: null, sources: [], blockTypes: {}, unreadableLines: 0, warnings: [] };
+  const report = { root: null, sources: [], skipped: [], blockTypes: {}, unreadableLines: 0, warnings: [] };
   try {
     let entries;
     try {
@@ -197,9 +206,20 @@ export async function loadEntries(token, id, options) {
       report.root = 'page';
       entries = await readBlocks(call, id, report);
     }
+    if (!entries.length && report.skipped.length) throw noMembersDatabase(report.skipped);
     checkEntries(entries, report.birthdayProp);
     return { entries, report };
   } catch (err) {
     throw err.status !== undefined ? notionProblem(err.status, err.code) : err;
   }
+}
+
+// None of the databases has the members' columns: one database gets its own fix; several are
+// listed, so the maintainer sees which one lost a column.
+function noMembersDatabase(skipped) {
+  if (skipped.length === 1) return skipped[0];
+  return new Problem(
+    `None of the ${skipped.length} Notion databases on the members page has the name and birthday columns the bot looks for.`,
+    skipped.map((p, i) => `Database ${i + 1}: ${p.message} ${p.fix}`).join(' '),
+  );
 }

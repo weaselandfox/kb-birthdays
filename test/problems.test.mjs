@@ -67,6 +67,28 @@ test('Notion server errors are retried', async () => {
   assert.equal(calls.length, 2);
 });
 
+const source = (properties) => [200, { properties }];
+const members = { name: { type: 'title' }, Birthday: { type: 'date' } };
+const contracts = { Opdrachtgever: { type: 'title' }, Einddatum: { type: 'date' } };
+const row = [200, { results: [{ properties: { name: { type: 'title', title: [{ plain_text: 'Anna' }] }, Birthday: { type: 'date', date: { start: '1990-03-12' } } } }], has_more: false }];
+
+test('other databases on the members page are skipped', async () => {
+  process.env.NOTION_NAME_PROPERTY = 'name';
+  process.env.NOTION_BIRTHDAY_PROPERTY = 'Birthday';
+  fakeFetch([[200, { data_sources: [{ id: 'a' }, { id: 'b' }] }], source(contracts), source(members), row]);
+  const { entries, report } = await loadEntries('t', 'id', { wait: async () => {} });
+  assert.deepEqual(entries.map((e) => e.name), ['Anna']);
+  assert.equal(report.skipped.length, 1);
+});
+
+test('when no database has the members columns, each one is listed with its fix', async () => {
+  fakeFetch([[200, { data_sources: [{ id: 'a' }, { id: 'b' }] }], source(contracts), source({ Naam: { type: 'title' }, Birthday: { type: 'date' } })]);
+  await assert.rejects(loadEntries('t', 'id', { wait: async () => {} }), (p) =>
+    p instanceof Problem && /None of the 2/.test(p.message) && /Database 2: .*"Naam" \(title\)/.test(p.fix));
+  delete process.env.NOTION_NAME_PROPERTY;
+  delete process.env.NOTION_BIRTHDAY_PROPERTY;
+});
+
 test('Slack errors become a Problem after retrying rate limits', async () => {
   fakeFetch([[429, { ok: false, error: 'ratelimited' }], [200, { ok: false, error: 'invalid_auth' }]]);
   const call = slackClient('t', { wait: async () => {} });

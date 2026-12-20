@@ -66,6 +66,18 @@ export function slackProblem(error, needed) {
       `Without SLACK_CHANNEL the bot posts in #general. If SLACK_CHANNEL points to a removed or archived channel, store another channel's ID (channel details → bottom): ${setSetting('SLACK_CHANNEL', 'C…')}, or delete it to use #general; ${rerun()}`,
     );
   }
+  if (error === 'cant_delete_message') {
+    return new Problem(
+      "The bot can't delete that message: it can only delete messages it posted itself.",
+      'Check the link points to a Birthday Bot message, or ask a workspace admin to delete it.',
+    );
+  }
+  if (error === 'message_not_found') {
+    return new Problem(
+      'Slack found no message at that link (message_not_found): it is already deleted, or the link is wrong.',
+      'In Slack, hover the message → ⋮ → Copy link, and run it again with that link.',
+    );
+  }
   if (error === 'user_not_found') {
     return new Problem(
       'The report user is unknown in this Slack workspace (user_not_found).',

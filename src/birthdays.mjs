@@ -147,9 +147,9 @@ export function birthdayMessage(names, template = DEFAULT_TEMPLATE) {
     .replace('{schijnt}', names.length > 1 ? 'schijnen' : 'schijnt');
 }
 
-// Scheduled runs fire twice (06:05 and 07:05 UTC); only the one that is 08:xx in Amsterdam posts.
-// `schedule` is the cron string GitHub passes as github.event.schedule.
-export function isTheMorningRun(schedule, now, targetHour = 8) {
-  const hour = Number(schedule.trim().split(/\s+/)[1]);
-  return Number.isInteger(hour) && (hour + now.offsetHours) % 24 === targetHour;
+// Scheduled runs fire twice (06:05 and 07:05 UTC) and GitHub may start them hours late. The
+// first run between 08:00 and 22:00 in Amsterdam posts; the workflow remembers the post so later
+// runs that day skip (see ALREADY_POSTED in main.mjs).
+export function isPostingTime(now, from = 8, until = 22) {
+  return now.hour >= from && now.hour < until;
 }

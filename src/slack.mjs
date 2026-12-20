@@ -69,3 +69,14 @@ export async function generalChannel(call) {
 export function post(call, channel, text) {
   return call('chat.postMessage', { channel, text, unfurl_links: 'false' });
 }
+
+// A Slack message link (…/archives/C0123/p1734700000123456) → { channel, ts }, or null.
+export function parseMessageLink(link) {
+  const m = /\/archives\/([A-Z0-9]+)\/p(\d{10})(\d{6})/.exec(link ?? '');
+  return m ? { channel: m[1], ts: `${m[2]}.${m[3]}` } : null;
+}
+
+// The bot token can delete only messages the bot posted itself.
+export function remove(call, { channel, ts }) {
+  return call('chat.delete', { channel, ts });
+}

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  birthdayMessage, findDate, isBirthdayOn, isTheMorningRun, matchMembers, nowInZone, parseBirthday, parseLine,
+  birthdayMessage, findDate, isBirthdayOn, isPostingTime, matchMembers, nowInZone, parseBirthday, parseLine,
 } from '../src/birthdays.mjs';
 import { pickColumns, rowsToEntries, tableToEntries } from '../src/notion.mjs';
 
@@ -49,7 +49,7 @@ test('birthday today, with 29 February on the 28th in other years', () => {
   assert.ok(!isBirthdayOn(null, { year: 2028, month: 2, day: 29 }));
 });
 
-test('Amsterdam time and the morning run, winter and summer', () => {
+test('Amsterdam time and when scheduled runs may post', () => {
   const winter = nowInZone(new Date('2027-01-15T07:05:00Z'));
   assert.deepEqual([winter.month, winter.day, winter.hour, winter.offsetHours], [1, 15, 8, 1]);
   const summer = nowInZone(new Date('2027-07-15T06:05:00Z'));
@@ -57,10 +57,10 @@ test('Amsterdam time and the morning run, winter and summer', () => {
   const lateNight = nowInZone(new Date('2027-07-15T23:30:00Z'));
   assert.deepEqual([lateNight.day, lateNight.hour], [16, 1]);
 
-  assert.ok(isTheMorningRun('5 7 * * *', winter));
-  assert.ok(!isTheMorningRun('5 6 * * *', winter));
-  assert.ok(isTheMorningRun('5 6 * * *', summer));
-  assert.ok(!isTheMorningRun('5 7 * * *', summer));
+  assert.ok(isPostingTime(winter) && isPostingTime(summer));
+  assert.ok(!isPostingTime(nowInZone(new Date('2027-01-15T06:05:00Z')))); // 07:05 in winter
+  assert.ok(isPostingTime(nowInZone(new Date('2027-01-15T13:12:00Z')))); // a run GitHub started late
+  assert.ok(!isPostingTime(lateNight));
 });
 
 test('matches entries to Slack members, only when unambiguous', () => {

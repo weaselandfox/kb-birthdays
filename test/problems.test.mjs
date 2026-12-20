@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Problem, checkColumns, checkEntries, notionProblem, slackProblem } from '../src/problems.mjs';
 import { loadEntries } from '../src/notion.mjs';
-import { slackClient } from '../src/slack.mjs';
+import { parseMessageLink, slackClient } from '../src/slack.mjs';
 
 const props = { name: { type: 'title' }, Birthday: { type: 'date' }, Email: { type: 'email' } };
 const cols = { nameProp: 'name', birthdayProp: 'Birthday', emailProp: 'Email' };
@@ -109,4 +109,10 @@ test('Slack errors become a Problem after retrying rate limits', async () => {
   fakeFetch([[429, { ok: false, error: 'ratelimited' }], [200, { ok: false, error: 'invalid_auth' }]]);
   const call = slackClient('t', { wait: async () => {} });
   await assert.rejects(call('users.list'), (p) => p instanceof Problem && p.canDm === false);
+});
+
+test('a Slack message link gives the channel and timestamp to delete', () => {
+  assert.deepEqual(parseMessageLink('https://x.slack.com/archives/C0ABC123/p1797771234567890'), { channel: 'C0ABC123', ts: '1797771234.567890' });
+  assert.equal(parseMessageLink('https://example.com/nope'), null);
+  assert.equal(parseMessageLink(undefined), null);
 });

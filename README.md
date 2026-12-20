@@ -91,6 +91,9 @@ are read day first.
      workspace end to end without anyone else seeing it.
    - `check`: the monthly DM, now.
    - `test`: a DM with counts; `describe`: the page structure.
+   - `delete`: deletes one of the bot's own posts. In Slack, hover the post → ⋮ → *Copy link*,
+     paste it as *message_link*, target the workspace it is in, dry run off. The bot can't
+     delete other people's messages.
 
    Or from a terminal:
 
@@ -108,7 +111,9 @@ npm test
 NOTION_TOKEN=… NOTION_PAGE_ID=… node src/main.mjs describe
 ```
 
-Modes: `daily`, `check`, `describe`, `test`; add `--dry-run` to send nothing.
+Modes: `daily`, `check`, `describe`, `test`, `delete`; add `--dry-run` to send nothing.
 
-Scheduled runs fire at 06:05 and 07:05 UTC; the script posts only from the one that is 08:xx in
-Amsterdam, so daylight saving time needs no change.
+Scheduled runs fire at 06:05 and 07:05 UTC, so one of them is 08:05 in Amsterdam summer or
+winter. GitHub can start a scheduled run hours late, so the bot posts from the first run between
+08:00 and 22:00 Amsterdam time and leaves a marker in the Actions cache; later scheduled runs that
+day find it and skip. A manual post in the channel leaves the marker too.

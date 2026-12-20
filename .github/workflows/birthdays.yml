@@ -13,9 +13,9 @@ on:
         options: [weasel-and-fox, kirk-blackbeard]
         default: weasel-and-fox
       mode:
-        description: 'test = DM only you; describe = Notion structure, no member data; check = monthly check; daily = birthday post'
+        description: 'test = DM only you; describe = Notion structure, no member data; check = monthly check; daily = birthday post; delete = delete a bot post'
         type: choice
-        options: [test, describe, check, daily]
+        options: [test, describe, check, daily, delete]
         default: test
       dry_run:
         description: 'Dry run: read everything, send nothing'
@@ -30,6 +30,10 @@ on:
         type: choice
         options: [me, channel]
         default: me
+      message_link:
+        description: 'delete only: the Slack link of the bot message to delete (message → ⋮ → Copy link)'
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -44,12 +48,25 @@ jobs:
     # Scheduled runs always use the real workspace; manual runs pick one (test by default).
     # Each environment holds its own tokens and variables, so a test run can't reach K&B.
     environment: ${{ github.event_name == 'schedule' && 'kirk-blackbeard' || inputs.target }}
+    env:
+      TARGET_ENV: ${{ github.event_name == 'schedule' && 'kirk-blackbeard' || inputs.target }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm test
+      # One birthday post a day: a channel post leaves a marker in the Actions cache, and later
+      # scheduled runs that day find it and skip (GitHub can start a scheduled run hours late).
+      - name: Date in Amsterdam
+        id: day
+        run: echo "today=$(TZ=Europe/Amsterdam date +%F)" >> "$GITHUB_OUTPUT"
+      - name: Posted today already?
+        id: posted
+        uses: actions/cache/restore@v4
+        with:
+          path: .posted
+          key: posted-${{ env.TARGET_ENV }}-${{ steps.day.outputs.today }}
       - name: Run
         env:
           # The repo and its logs are public: tokens and IDs are secrets (masked in logs);
@@ -64,7 +81,7 @@ jobs:
           NOTION_NAME_PROPERTY: ${{ vars.NOTION_NAME_PROPERTY }}
           NOTION_BIRTHDAY_PROPERTY: ${{ vars.NOTION_BIRTHDAY_PROPERTY }}
           NOTION_EMAIL_PROPERTY: ${{ vars.NOTION_EMAIL_PROPERTY }}
-          TARGET_ENV: ${{ github.event_name == 'schedule' && 'kirk-blackbeard' || inputs.target }}
+          ALREADY_POSTED: ${{ steps.posted.outputs.cache-hit }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           EVENT: ${{ github.event_name }}
           CRON: ${{ github.event.schedule }}
@@ -80,6 +97,12 @@ jobs:
           else
             BIRTHDAY_DATE="$INPUT_DATE" node src/main.mjs "$INPUT_MODE" $([ "$INPUT_DRY_RUN" = true ] && echo --dry-run)
           fi
+      - name: Remember today's post
+        if: hashFiles('.posted/today') != '' && steps.posted.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .posted
+          key: posted-${{ env.TARGET_ENV }}-${{ steps.day.outputs.today }}
       # GitHub pauses scheduled workflows in public repos after 60 days without activity.
       # Re-enabling it each month keeps the birthday schedule alive.
       - name: Keep the schedule alive

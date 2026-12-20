@@ -44,7 +44,10 @@ The script accepts the page as:
   looks like *geboortedatum / verjaardag / birthday*, or the only date column, or a text column with
   such a name. Override with the repo variables `NOTION_NAME_PROPERTY` / `NOTION_BIRTHDAY_PROPERTY`.
 - a **page** holding a database, a table (columns found by header or by content) or lines such as
-  `Jan de Vries - 12 maart 1985`.
+  `Jan de Vries - 12 maart 1985`. When the page holds a database with the name and birthday
+  columns, only that database counts: other databases, tables and lines on the page (former
+  members, contracts) are ignored. The K&B Leden page works this way: only its *Leden* database
+  is read.
 
 Dates may be `12-03-1985`, `12/3`, `1985-03-12`, `12 maart`, `March 12` and similar; numeric dates
 are read day first.
@@ -82,15 +85,17 @@ are read day first.
 
 4. **Test, end to end, any time.** Actions → *Birthdays* → *Run workflow*, target
    `weasel-and-fox`, dry run off:
-   - `daily`: posts today's birthdays in the test channel right away (no 08:00 wait). Fill in
-     *date* (`DD-MM`) to act as if it were another day.
+   - `daily`: posts today's birthdays right away (no 08:00 wait). Fill in *date* (`DD-MM`) to
+     act as if it were another day. *post_to* `me` (the default) sends the exact post to you
+     only; `channel` posts it for real. With `me`, target `kirk-blackbeard` tests the real
+     workspace end to end without anyone else seeing it.
    - `check`: the monthly DM, now.
    - `test`: a DM with counts; `describe`: the page structure.
 
    Or from a terminal:
 
    ```bash
-   gh workflow run birthdays.yml -R weaselandfox/kb-birthdays -f target=weasel-and-fox -f mode=daily -f dry_run=false -f date=25-12
+   gh workflow run birthdays.yml -R weaselandfox/kb-birthdays -f target=weasel-and-fox -f mode=daily -f dry_run=false -f date=25-12 -f post_to=channel
    ```
 
 Optional variables: `SLACK_CHANNEL` (a channel ID instead of #general), `BIRTHDAY_MESSAGE`

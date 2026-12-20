@@ -81,6 +81,22 @@ test('other databases on the members page are skipped', async () => {
   assert.equal(report.skipped.length, 1);
 });
 
+test('with a members database on the page, other tables and lines are ignored', async () => {
+  process.env.NOTION_NAME_PROPERTY = 'name';
+  process.env.NOTION_BIRTHDAY_PROPERTY = 'Birthday';
+  const table = { id: 't', type: 'table', table: { table_width: 2, has_column_header: false }, has_children: true };
+  fakeFetch([
+    [404, { code: 'object_not_found' }], // not a database
+    [200, { object: 'page' }],
+    [200, { results: [{ id: 'db', type: 'child_database', has_children: false }, table], has_more: false }],
+    [200, { data_sources: [{ id: 'a' }] }], source(members), row,
+    [200, { results: [{ table_row: { cells: [[{ plain_text: 'Oud Lid' }], [{ plain_text: '1 januari 1970' }]] } }], has_more: false }],
+  ]);
+  const { entries, report } = await loadEntries('t', 'page', { wait: async () => {} });
+  assert.deepEqual(entries.map((e) => e.name), ['Anna']);
+  assert.equal(report.ignoredOutsideDatabase, 1);
+});
+
 test('when no database has the members columns, each one is listed with its fix', async () => {
   fakeFetch([[200, { data_sources: [{ id: 'a' }, { id: 'b' }] }], source(contracts), source({ Naam: { type: 'title' }, Birthday: { type: 'date' } })]);
   await assert.rejects(loadEntries('t', 'id', { wait: async () => {} }), (p) =>

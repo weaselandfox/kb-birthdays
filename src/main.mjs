@@ -5,6 +5,7 @@
 //   describe  print the structure of the Notion source (kinds, column names, counts), no member data
 //   test      DM the report user that the bot works (counts only); posts nothing in #general
 // BIRTHDAY_DATE=DD-MM makes `daily` act as if today were that date (manual test runs only).
+// POST_TO=me makes `daily` send its post to the report user instead of the channel.
 // Logs never contain names or dates: the repo and its run logs are public.
 // When a run fails, the report user (the app's maintainer) gets a Slack DM saying what went wrong
 // and how to fix it, and the run fails so GitHub emails too.
@@ -60,9 +61,17 @@ async function daily() {
   const { byEntry } = matchMembers(today, await listPeople(slack));
   const names = today.map((e, i) => (byEntry.has(i) ? `<@${byEntry.get(i)}>` : e.name));
   console.log(`${byEntry.size} of ${today.length} matched to a Slack member.`);
-  if (dryRun) return console.log('Dry run: nothing posted.');
   const channel = env.SLACK_CHANNEL || (await generalChannel(slack));
-  await post(slack, channel, birthdayMessage(names, env.BIRTHDAY_MESSAGE || undefined));
+  console.log('Found the channel to post in.');
+  if (dryRun) return console.log('Dry run: nothing posted.');
+  const message = birthdayMessage(names, env.BIRTHDAY_MESSAGE || undefined);
+  // POST_TO=me (manual runs): the exact post goes to the report user instead, to test end to end.
+  if (env.POST_TO === 'me') {
+    need('SLACK_REPORT_USER');
+    await post(slack, env.SLACK_REPORT_USER, `_Test: this would be posted in <#${channel}>:_\n${message}`);
+    return console.log('Posted to the report user only (test).');
+  }
+  await post(slack, channel, message);
   console.log('Posted.');
 }
 

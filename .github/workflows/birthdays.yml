@@ -25,6 +25,11 @@ on:
         description: 'daily only: act as if today were this date (DD-MM); empty = today'
         type: string
         required: false
+      post_to:
+        description: 'daily only: me = send the post to you only (test); channel = post it for real'
+        type: choice
+        options: [me, channel]
+        default: me
 
 permissions:
   contents: read
@@ -66,6 +71,7 @@ jobs:
           INPUT_MODE: ${{ inputs.mode }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
           INPUT_DATE: ${{ inputs.date }}
+          POST_TO: ${{ inputs.post_to }}
         run: |
           if [ "$EVENT" = schedule ] && [ "$CRON" = '35 7 1 * *' ]; then
             node src/main.mjs check

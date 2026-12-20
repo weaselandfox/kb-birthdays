@@ -160,7 +160,7 @@ async function readDatabase(call, databaseId, report) {
       properties: Object.entries(source.properties).map(([name, p]) => `${name} (${p.type})`),
       ...columns,
     });
-    entries.push(...rowsToEntries(rows, columns));
+    entries.push(...rowsToEntries(rows, columns).map((e) => ({ ...e, fromDatabase: true })));
   }
   return entries;
 }
@@ -211,6 +211,12 @@ export async function loadEntries(token, id, options) {
       await call('GET', `/pages/${id}`);
       report.root = 'page';
       entries = await readBlocks(call, id, report);
+    }
+    // A members database wins: tables and loose lines on the same page (other lists, such
+    // as former members) are then ignored.
+    if (entries.some((e) => e.fromDatabase)) {
+      report.ignoredOutsideDatabase = entries.filter((e) => !e.fromDatabase).length;
+      entries = entries.filter((e) => e.fromDatabase);
     }
     if (!entries.length && report.skipped.length) throw noMembersDatabase(report.skipped);
     checkEntries(entries, report.birthdayProp);

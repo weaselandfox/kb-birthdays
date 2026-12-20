@@ -98,6 +98,7 @@ async function describe() {
   const { entries, report } = await loadEntries(env.NOTION_TOKEN, env.NOTION_PAGE_ID);
   console.log(JSON.stringify({
     ...report,
+    skipped: report.skipped.length,
     entries: entries.length,
     withBirthday: entries.filter((e) => e.birthday).length,
   }, null, 2));

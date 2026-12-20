@@ -137,6 +137,9 @@ async function readDatabase(call, databaseId, report) {
   for (const ds of db.data_sources ?? []) {
     const source = await call('GET', `/data_sources/${ds.id}`);
     const columns = pickColumns(source.properties);
+    // Names of databases and their sources are structure, not member data: they show which
+    // source the bot reads (describe mode).
+    const seen = { kind: 'database', database: plain(db.title ?? []), source: ds.name ?? '' };
     // A page can hold other databases too: skip those without the members' columns.
     let warnings;
     try {
@@ -144,16 +147,19 @@ async function readDatabase(call, databaseId, report) {
     } catch (problem) {
       if (!(problem instanceof Problem)) throw problem;
       report.skipped.push(problem);
+      report.sources.push({ ...seen, used: false, reason: problem.message });
       continue;
     }
     report.warnings.push(...warnings);
     report.birthdayProp = columns.birthdayProp;
+    const rows = await allPages(call, 'POST', `/data_sources/${ds.id}/query`);
     report.sources.push({
-      kind: 'database',
+      ...seen,
+      used: true,
+      rows: rows.length,
       properties: Object.entries(source.properties).map(([name, p]) => `${name} (${p.type})`),
       ...columns,
     });
-    const rows = await allPages(call, 'POST', `/data_sources/${ds.id}/query`);
     entries.push(...rowsToEntries(rows, columns));
   }
   return entries;
